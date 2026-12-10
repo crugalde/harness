@@ -32,3 +32,16 @@
 **Acción**: La skill `home_assistant` ahora verifica por re-lectura y expone `ha_lights`/
 `ha_lights_off` (exclusión de enchufes). Automatización de medianoche en
 `agents/home/automations/apagar_luces_medianoche.yaml`.
+
+## [2026-12-10] Domótica — cambio de IP de Home Assistant (subagente `home`)
+**Evidencia**: El usuario indicó que HA está ahora en `192.168.4.213` (corrección explícita).
+Es la tercera dirección registrada: `.62` (errónea en la doc inicial) → `.60` (verificada
+2026-06-14) → `.213`. Aún no verificada por conexión desde la nueva IP.
+**Patrón a Fijar**:
+- IP actual de HA: `192.168.4.213`. La anterior entrada (`.60`) queda como histórico.
+- La IP de HA cambia (probablemente DHCP sin reserva; no confirmado). Ante un fallo de conexión, sospechar primero un
+  cambio de IP antes que un token inválido, y recomendar reserva DHCP.
+- `HA_BASE_URL` vive en el `.env` local de cada equipo: cambiar el repo no actualiza los `.env`
+  ya guardados (Mac, PC Windows); hay que correr `tools/ha_setup.py` en cada uno.
+**Acción**: IP actualizada en `tools/ha_setup.py`, `AGENTS.md`, `agents/home/AGENTS.md`,
+`skills/home_assistant/SKILL.md`, `README.md` y `_estado.md` del proyecto.

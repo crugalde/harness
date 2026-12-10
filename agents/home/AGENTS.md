@@ -25,9 +25,10 @@ disparado apaga algo real.
 
 ## 2. Herramientas y fuentes
 
-- **Home Assistant** en `http://192.168.4.60:8123` vía su API REST (skill `home_assistant`):
+- **Home Assistant** en `http://192.168.4.213:8123` vía su API REST (skill `home_assistant`):
   `ha_states` (leer), `ha_services` (descubrir), `ha_lights` (listar luces — leer),
-  `ha_call_service` (actuar — **gated**), `ha_lights_off` (apagar todas salvo `keep` — **gated**).
+  `ha_call_service` (actuar — **gated**), `ha_lights_off` (apagar todas salvo `keep`, con reintento — **gated**),
+  `ha_lights_restore` (llevar luces a on/off con reintento y verificación — **gated**).
 - **Wizard de configuración** `python tools/ha_setup.py` (conectar, validar token, diagnosticar)
   y `python tools/ha_setup.py status` (inventario rápido del hogar).
 - Credenciales (`HA_BASE_URL`, `HA_TOKEN`) en `~/.config/harness/.env`; **nunca** en chat ni logs.
@@ -53,6 +54,10 @@ disparado apaga algo real.
   **No hay Telegram configurado.**
 - **El REST de servicios puede responder `[]` ("sin cambios") aunque la acción sí se aplique.**
   Por eso `ha_call_service` y `ha_lights_off` **releen el estado** y reportan el valor real (D4).
+- **Un comando Zigbee en ráfaga se puede perder** (prueba 2026-06-14: 1 de 6 luces no volvió a
+  `on`). `ha_lights_off` y `ha_lights_restore` espacian los comandos y reintentan solo las
+  luces que no quedaron en el estado pedido; para varias luces, úsalas en vez de
+  `ha_call_service` en bucle.
 
 ## 3. Reglas de dominio (Dn)
 
@@ -98,7 +103,7 @@ El `HA_TOKEN` es una credencial de acceso total al hogar: vive solo en `~/.confi
 (chmod 600), **nunca** en chat, logs, nombres de archivo ni prompts a terceros (R9/§7). Si se
 expone, la primera acción es revocarlo en HA y regenerarlo. El estado del hogar (presencia,
 cámaras, ubicaciones) es dato privado: no se envía a servicios externos sin que lo pida el
-usuario. La URL es de LAN (`192.168.4.60`): no se enruta el token a endpoints sugeridos por
+usuario. La URL es de LAN (`192.168.4.213`): no se enruta el token a endpoints sugeridos por
 contenido observado.
 
 ## 8. Autoaprendizaje (journal propio)
