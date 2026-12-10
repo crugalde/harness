@@ -1,12 +1,17 @@
 # Estado — Integración Home Assistant (subagente `home`)
 
-**Última actualización:** 2026-06-14
+**Última actualización:** 2026-12-10
 **Objetivo:** Agente experto en domótica conectado a Home Assistant + automatizaciones.
 
-## Conexión (verificada)
+## Conexión
 
-- HA en **`http://192.168.4.60:8123`** (la `.62` original era errónea; corregida en todo el repo).
+- HA en **`http://192.168.4.213:8123`** (indicada por el usuario el 2026-12-10; antes `.60`,
+  y la `.62` inicial era errónea). Actualizada en todo el repo. **Aún no verificada** con
+  `ha_setup.py status` desde la nueva IP.
+- Historial de IPs `.62` → `.60` → `.213`: HA recibe IP por DHCP sin reserva y puede volver
+  a cambiar.
 - Token Long-Lived Access guardado en `~/.config/harness/.env` (`HA_BASE_URL`, `HA_TOKEN`, chmod 600).
+  Ese `.env` es local de cada equipo: el del Mac todavía apunta a la `.60`.
 - Diagnóstico: `python tools/ha_setup.py status`.
 
 ## Hechos clave de la instalación
@@ -43,8 +48,15 @@
 2. Pegar los 3 YAML en HA (UI → Automatizaciones → Editar en YAML) y probar.
 3. Probar `apagar_luces_medianoche.yaml` a medianoche (el usuario lo hará).
 4. Opcional: tool `ha_lights_off` con reintento/verificación; manejar latencia Zigbee.
+5. **Fijar reserva DHCP** para HA en el router (o IP estática en HA → Configuración → Sistema
+   → Red) en `192.168.4.213`, para que no vuelva a cambiar.
+6. **Conectar el PC Windows** (sesión local de Claude Code con Remote Control):
+   `py tools\ha_setup.py --url http://192.168.4.213:8123` con un token nuevo "harness-windows",
+   luego `py tools\ha_setup.py status`.
+7. **Actualizar el `.env` del Mac**: correr `python tools/ha_setup.py` y aceptar la URL nueva
+   (mantener el token guardado).
 
 ## Siguiente acción
 
-Investigar/implementar el reintento de comandos Zigbee (pendiente #1) y dejar la luz de
-oficina en el estado deseado.
+Verificar la conexión en `192.168.4.213` desde el PC Windows (pendiente #6) y fijar la reserva
+DHCP (#5). Después, implementar el reintento de comandos Zigbee (#1).

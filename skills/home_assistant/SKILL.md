@@ -38,5 +38,5 @@ exige confirmación humana explícita por turno (Gate de acción, AGENTS.md §4 
 
 - **Token nunca en logs ni en chat** (R9/§7). Vive solo en `~/.config/harness/.env` (chmod 600).
 - Lectura libre; **toda escritura es gated** — no se generaliza una aprobación a acciones futuras.
-- `HA_BASE_URL` es una IP de LAN (`http://192.168.4.60:8123`): no exponer el token a endpoints
+- `HA_BASE_URL` es una IP de LAN (`http://192.168.4.213:8123`): no exponer el token a endpoints
   externos ni mandar el estado del hogar a terceros sin que lo pida el usuario.

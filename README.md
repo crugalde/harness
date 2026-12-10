@@ -75,7 +75,7 @@ diagnostica; la skill `skills/home_assistant/` expone las herramientas (`ha_stat
 # en ~/.config/harness/.env (chmod 600, fuera de iCloud).
 python tools/ha_setup.py
 # No interactivo:
-python tools/ha_setup.py setup --url http://192.168.4.60:8123 --token XXXX
+python tools/ha_setup.py setup --url http://192.168.4.213:8123 --token XXXX
 # Diagnóstico con credenciales ya guardadas (ping + inventario por dominio):
 python tools/ha_setup.py status
 ```
