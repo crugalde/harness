@@ -168,14 +168,65 @@ def test_parametros_acotados(ha):
     assert set(fake.sleeps) == {0.5}  # delay_s acotado a 0.5
 
 
-def test_lights_off_lista_las_apagadas(ha, monkeypatch):
+def test_lights_off_lista_las_apagadas(ha):
     mod, fake = ha
     fake.db[LUZ_OFICINA]["state"] = "on"
     fake.db[ENCHUFE]["state"] = "on"
-    monkeypatch.setattr(mod.time, "sleep", lambda s: None)  # ha_lights_off espera 1 s
     out = mod.ha_lights_off({})
-    assert f"Apagadas 1 luces: {LUZ_OFICINA}." in out
+    assert f"Apagadas 1 de 1 luces: {LUZ_OFICINA}." in out
     assert fake.db[ENCHUFE]["state"] == "on"  # los enchufes nunca se apagan
+    assert fake.calls == [("switch.turn_off", LUZ_OFICINA)]
+
+
+def test_lights_off_respeta_keep(ha):
+    mod, fake = ha
+    fake.db[LUZ_OFICINA]["state"] = "on"
+    fake.db[LUZ_COCINA]["state"] = "on"
+    out = mod.ha_lights_off({"keep": [LUZ_COCINA]})
+    assert fake.db[LUZ_COCINA]["state"] == "on"
+    assert fake.db[LUZ_OFICINA]["state"] == "off"
+    assert f"Mantenidas (keep): {LUZ_COCINA}." in out
+
+
+def test_lights_off_comando_perdido_se_reintenta(ha):
+    mod, fake = ha
+    fake.db[LUZ_OFICINA]["state"] = "on"
+    fake.db[LUZ_COCINA]["state"] = "on"
+    fake.drop[LUZ_COCINA] = 1  # el primer turn_off se pierde
+    out = mod.ha_lights_off({})
+    assert fake.db[LUZ_COCINA]["state"] == "off"
+    assert f"{LUZ_COCINA} (intento 2)" in out
+    assert "Apagadas 2 de 2 luces" in out
+    # Solo se reintenta la que falló.
+    assert [eid for _, eid in fake.calls] == [LUZ_OFICINA, LUZ_COCINA, LUZ_COCINA]
+    # Comandos espaciados y espera antes de cada relectura.
+    assert fake.sleeps == [0.3, 2.0, 2.0]
+
+
+def test_lights_off_error_http_transitorio_se_reintenta(ha):
+    mod, fake = ha
+    fake.db[LUZ_OFICINA]["state"] = "on"
+    fake.http_errors[LUZ_OFICINA] = 1
+    out = mod.ha_lights_off({})
+    assert fake.db[LUZ_OFICINA]["state"] == "off"
+    assert f"{LUZ_OFICINA} (intento 2)" in out
+
+
+def test_lights_off_falla_persistente_se_reporta(ha):
+    mod, fake = ha
+    fake.db[LUZ_OFICINA]["state"] = "on"
+    fake.drop[LUZ_OFICINA] = 99
+    out = mod.ha_lights_off({"attempts": 2})
+    assert len(fake.calls) == 2
+    assert "Apagadas 0 de 1 luces" in out
+    assert f"NO se apagaron tras 2 intentos: {LUZ_OFICINA} = on" in out
+
+
+def test_lights_off_sin_luces_encendidas(ha):
+    mod, fake = ha
+    out = mod.ha_lights_off({})
+    assert fake.calls == []
+    assert out.startswith("No hay luces encendidas")
 
 
 def test_restore_es_gated():

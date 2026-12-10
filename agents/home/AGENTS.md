@@ -27,7 +27,7 @@ disparado apaga algo real.
 
 - **Home Assistant** en `http://192.168.4.213:8123` vía su API REST (skill `home_assistant`):
   `ha_states` (leer), `ha_services` (descubrir), `ha_lights` (listar luces — leer),
-  `ha_call_service` (actuar — **gated**), `ha_lights_off` (apagar todas salvo `keep` — **gated**),
+  `ha_call_service` (actuar — **gated**), `ha_lights_off` (apagar todas salvo `keep`, con reintento — **gated**),
   `ha_lights_restore` (llevar luces a on/off con reintento y verificación — **gated**).
 - **Wizard de configuración** `python tools/ha_setup.py` (conectar, validar token, diagnosticar)
   y `python tools/ha_setup.py status` (inventario rápido del hogar).
@@ -55,8 +55,9 @@ disparado apaga algo real.
 - **El REST de servicios puede responder `[]` ("sin cambios") aunque la acción sí se aplique.**
   Por eso `ha_call_service` y `ha_lights_off` **releen el estado** y reportan el valor real (D4).
 - **Un comando Zigbee en ráfaga se puede perder** (prueba 2026-06-14: 1 de 6 luces no volvió a
-  `on`). Para restaurar varias luces usa `ha_lights_restore`, que espacia los comandos y
-  reintenta solo las que no quedaron en el estado pedido.
+  `on`). `ha_lights_off` y `ha_lights_restore` espacian los comandos y reintentan solo las
+  luces que no quedaron en el estado pedido; para varias luces, úsalas en vez de
+  `ha_call_service` en bucle.
 
 ## 3. Reglas de dominio (Dn)
 

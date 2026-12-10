@@ -23,8 +23,10 @@ No la uses para configurar HA desde cero ni para validar credenciales: eso lo ha
   estado. **Solo lectura.**
 - `ha_call_service` — entrada `{domain, service, entity_id?, data?}`; ejecuta un servicio.
   **Efecto externo: gated.**
-- `ha_lights_off` — entrada `{keep?}`; apaga todas las luces encendidas salvo `keep` (nunca
-  enchufes) y lista las que apagó. **Efecto externo: gated.**
+- `ha_lights_off` — entrada `{keep?}` y los mismos opcionales de reintento que
+  `ha_lights_restore`; apaga todas las luces encendidas salvo `keep` (nunca enchufes), reintenta
+  las que no se apagaron y lista las apagadas (con nº de intento) y las que fallaron con su
+  estado real. **Efecto externo: gated.**
 - `ha_lights_restore` — entrada `{targets}` (`{entity_id: "on"|"off"}`) o `{entity_ids, state}`;
   opcionales `attempts` (1–5, defecto 3), `delay_s` (0.5–10, defecto 2), `spacing_s` (0–2,
   defecto 0.3). Lee primero, manda los comandos espaciados, relee tras cada ronda y reintenta

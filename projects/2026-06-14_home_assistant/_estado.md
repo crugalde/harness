@@ -34,6 +34,9 @@
       espera 2 s, relee y reintenta solo las que siguen mal (3 intentos). Rechaza enchufes,
       no toca `unavailable`. `ha_lights_off` ahora lista las luces que apagó. 15 tests en
       `tests/test_home_assistant.py` contra un HA simulado. **Falta prueba real.**
+- [x] 2026-12-10: `ha_lights_off` también reintenta (mismo mecanismo y defaults que
+      `ha_lights_restore`). Con ~18 luces encendidas la primera ronda tarda ~7 s
+      (antes ~1 s) por el espaciado de 0.3 s. 25 tests en verde.
 - [x] Prueba real: apagado de "Luz oficina 2do piso" ✓.
 - [x] 3 automatizaciones en `agents/home/automations/` (validadas contra HA: todas las
       entidades existen, ningún enchufe en listas de apagado):
@@ -51,8 +54,8 @@
    señal Zigbee o el router más cercano).
 2. Pegar los 3 YAML en HA (UI → Automatizaciones → Editar en YAML) y probar.
 3. Probar `apagar_luces_medianoche.yaml` a medianoche (el usuario lo hará).
-4. Opcional: que `ha_lights_off` reintente igual que `ha_lights_restore` (hoy solo verifica
-   y avisa las que siguen encendidas).
+4. Probar en vivo `ha_lights_off` con reintento: revisar si algún apagado necesita
+   "(intento 2)" y si los ~7 s por ronda son aceptables; si no, bajar `spacing_s`.
 5. **Fijar reserva DHCP** para HA en el router (o IP estática en HA → Configuración → Sistema
    → Red) en `192.168.4.213`, para que no vuelva a cambiar.
 6. **Conectar el PC Windows** (sesión local de Claude Code con Remote Control):
