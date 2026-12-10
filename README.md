@@ -66,7 +66,8 @@ python tools/schedule_distill.py
 
 Integración con Home Assistant vía su API REST. El wizard `tools/ha_setup.py` conecta y
 diagnostica; la skill `skills/home_assistant/` expone las herramientas (`ha_states`,
-`ha_services`, `ha_call_service`) al subagente `home`.
+`ha_services`, `ha_lights`, `ha_call_service`, `ha_lights_off`, `ha_lights_restore`) al
+subagente `home`. Las tres últimas cambian el hogar físico y piden confirmación.
 
 ### Setup y verificación
 

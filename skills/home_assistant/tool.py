@@ -15,11 +15,15 @@ from __future__ import annotations
 
 import json
 import os
+import time
 import urllib.error
 import urllib.request
 
 # Timeout corto: HA está en la LAN; si no responde, falla rápido con mensaje claro.
 _TIMEOUT = 15
+
+# Indirección para que los tests no esperen de verdad (se reemplaza con monkeypatch).
+_sleep = time.sleep
 
 
 # --------------------------------------------------------------------------- #
@@ -248,13 +252,165 @@ def ha_lights_off(args: dict) -> str:
                     if s.get("entity_id") not in keep and s.get("state") == "on"]
     except RuntimeError:
         pass
-    msg = (f"Apagadas {len(done)} luces. "
+    # Se listan las apagadas para poder devolverlas a 'on' con ha_lights_restore.
+    msg = (f"Apagadas {len(done)} luces: {', '.join(done) or '(ninguna)'}. "
            f"Mantenidas (keep): {', '.join(sorted(keep)) or '(ninguna)'}.")
     if errors:
         msg += f" ERRORES: {'; '.join(errors)}."
     if still_on:
         msg += f" ⚠️ Siguen encendidas: {', '.join(still_on)}."
     return msg
+
+
+# --------------------------------------------------------------------------- #
+# Restaurar luces con reintento y verificación.
+#
+# Motivo (prueba real 2026-06-14): al apagar 6 luces y restaurarlas en ráfaga, una
+# ("Luz oficina 2do piso") no volvió a 'on'. La hipótesis es un comando Zigbee perdido
+# en la ráfaga. Por eso aquí: (1) se espacian los comandos, (2) tras cada ronda se
+# relee el estado real, y (3) solo se reintentan las luces que siguen mal.
+# --------------------------------------------------------------------------- #
+_RESTORE_ATTEMPTS = 3      # intentos por defecto (límite 1–5)
+_RESTORE_DELAY_S = 2.0     # espera antes de releer el estado (límite 0.5–10 s)
+_RESTORE_SPACING_S = 0.3   # pausa entre comandos de una misma ronda (límite 0–2 s)
+_UNAVAILABLE = ("unavailable", "unknown")
+
+
+def _clamp(value, default: float, lo: float, hi: float) -> float:
+    """Convierte a float y acota a [lo, hi]; si no es numérico, usa el default."""
+    try:
+        v = float(value)
+    except (TypeError, ValueError):
+        return default
+    return max(lo, min(hi, v))
+
+
+def _parse_targets(args: dict) -> tuple[dict[str, str], str | None]:
+    """Normaliza la entrada a {entity_id: 'on'|'off'}. Devuelve (targets, error)."""
+    raw = args.get("targets")
+    targets: dict[str, str] = {}
+    if raw:
+        if not isinstance(raw, dict):
+            return {}, "'targets' debe ser un objeto {entity_id: 'on'|'off'}."
+        for eid, st in raw.items():
+            targets[str(eid).strip()] = str(st).strip().lower()
+    else:
+        ids = args.get("entity_ids") or []
+        if isinstance(ids, str):
+            ids = [i.strip() for i in ids.split(",") if i.strip()]
+        state = str(args.get("state") or "").strip().lower()
+        if not ids or not state:
+            return {}, ("indica 'targets' ({entity_id: 'on'|'off'}) o bien "
+                        "'entity_ids' + 'state'.")
+        targets = {str(i).strip(): state for i in ids}
+    bad = [f"{e}={s}" for e, s in targets.items() if s not in ("on", "off")]
+    if bad:
+        return {}, f"estado inválido (solo 'on' u 'off'): {', '.join(bad)}."
+    if not all(targets):
+        return {}, "hay un entity_id vacío."
+    return targets, None
+
+
+def restore_lights(targets: dict[str, str], *, attempts: int = _RESTORE_ATTEMPTS,
+                   delay_s: float = _RESTORE_DELAY_S,
+                   spacing_s: float = _RESTORE_SPACING_S) -> dict:
+    """Lleva cada luz a su estado deseado, con reintento y verificación por re-lectura.
+
+    EFECTO EXTERNO (gated). Solo actúa sobre entidades clasificadas como luz
+    (switch que no es enchufe/bridge/diagnóstico); el resto se rechaza.
+
+    Devuelve un dict con listas: ok [(eid, intento)], already, failed [(eid, estado,
+    último error)], rejected [(eid, motivo)], unavailable [eid].
+    """
+    report: dict[str, list] = {"ok": [], "already": [], "failed": [],
+                               "rejected": [], "unavailable": []}
+    pending: dict[str, str] = {}
+
+    # D1: leer antes de actuar. Valida que exista, que sea luz y si ya está bien.
+    for eid, desired in targets.items():
+        if not eid.startswith("switch."):
+            why = "no es switch (en esta instalación las luces son switch)"
+            report["rejected"].append((eid, why))
+            continue
+        try:
+            st = states(eid)
+        except RuntimeError as e:
+            report["rejected"].append((eid, f"no se pudo leer ({e})"))
+            continue
+        name = (st.get("attributes") or {}).get("friendly_name", "")
+        if not _is_light(eid, name):
+            why = f"no es luz ('{name or eid}'); enchufes y bridge quedan fuera"
+            report["rejected"].append((eid, why))
+            continue
+        current = st.get("state")
+        if current in _UNAVAILABLE:
+            report["unavailable"].append(eid)
+        elif current == desired:
+            report["already"].append(eid)
+        else:
+            pending[eid] = desired
+
+    last_error: dict[str, str] = {}
+    last_state: dict[str, str] = {}
+    for attempt in range(1, attempts + 1):
+        if not pending:
+            break
+        for i, (eid, desired) in enumerate(pending.items()):
+            if i:
+                _sleep(spacing_s)       # no mandar la ronda en ráfaga
+            try:
+                call_service("switch", f"turn_{desired}", {"entity_id": eid})
+            except RuntimeError as e:
+                last_error[eid] = str(e)
+        _sleep(delay_s)                 # dar tiempo al dispositivo Zigbee
+        still: dict[str, str] = {}
+        for eid, desired in pending.items():
+            try:
+                got = states(eid).get("state", "?")
+            except RuntimeError as e:
+                last_error[eid] = str(e)
+                got = "?"
+            last_state[eid] = got
+            if got == desired:
+                report["ok"].append((eid, attempt))
+            else:
+                still[eid] = desired
+        pending = still
+
+    for eid in pending:
+        report["failed"].append((eid, last_state.get(eid, "?"), last_error.get(eid, "")))
+    return report
+
+
+def ha_lights_restore(args: dict) -> str:
+    """Restaura luces a un estado deseado con reintento. EFECTO EXTERNO (gated)."""
+    targets, err = _parse_targets(args)
+    if err:
+        return f"ERROR: {err}"
+    attempts = int(_clamp(args.get("attempts"), _RESTORE_ATTEMPTS, 1, 5))
+    delay_s = _clamp(args.get("delay_s"), _RESTORE_DELAY_S, 0.5, 10.0)
+    spacing_s = _clamp(args.get("spacing_s"), _RESTORE_SPACING_S, 0.0, 2.0)
+    r = restore_lights(targets, attempts=attempts, delay_s=delay_s, spacing_s=spacing_s)
+
+    header = (f"Restauración de {len(targets)} luces (hasta {attempts} intentos, "
+              f"{delay_s:g} s de espera, {spacing_s:g} s entre comandos):")
+    lines = [header]
+    if r["ok"]:
+        lines.append("  ✓ Restauradas: " + ", ".join(
+            f"{e} → {targets[e]}" + (f" (intento {n})" if n > 1 else "") for e, n in r["ok"]))
+    if r["already"]:
+        lines.append("  = Ya estaban bien: " + ", ".join(
+            f"{e} = {targets[e]}" for e in r["already"]))
+    if r["failed"]:
+        lines.append("  ✗ NO quedaron en el estado pedido: " + "; ".join(
+            f"{e} = {st} (pedido {targets[e]})" + (f", último error: {er}" if er else "")
+            for e, st, er in r["failed"]))
+    if r["unavailable"]:
+        lines.append("  ⚠️ No disponibles (sin conexión Zigbee, no se tocaron): "
+                     + ", ".join(r["unavailable"]))
+    if r["rejected"]:
+        lines.append("  ⊘ Rechazadas: " + "; ".join(f"{e}: {why}" for e, why in r["rejected"]))
+    return "\n".join(lines)
 
 
 def _fmt_state(s: dict) -> str:
@@ -297,6 +453,27 @@ def register_skill(reg) -> None:
          "properties": {"keep": {"type": "array", "items": {"type": "string"},
                                  "description": "entity_id a mantener encendidos"}}},
         ha_lights_off,
+    )
+    reg.register(
+        "ha_lights_restore",
+        "Lleva luces a un estado deseado (on/off) con reintento y verificación por "
+        "re-lectura; útil tras ha_lights_off o si un comando Zigbee se pierde. Solo luces "
+        "(rechaza enchufes). EFECTO EXTERNO: gated.",
+        {"type": "object",
+         "properties": {
+             "targets": {"type": "object",
+                         "additionalProperties": {"type": "string", "enum": ["on", "off"]},
+                         "description": "{entity_id: 'on'|'off'} por luz"},
+             "entity_ids": {"type": "array", "items": {"type": "string"},
+                            "description": "alternativa a targets: luces a llevar a 'state'"},
+             "state": {"type": "string", "enum": ["on", "off"],
+                       "description": "estado común para entity_ids"},
+             "attempts": {"type": "integer", "description": "intentos (1–5, por defecto 3)"},
+             "delay_s": {"type": "number",
+                         "description": "espera antes de releer (0.5–10 s, por defecto 2)"},
+             "spacing_s": {"type": "number",
+                           "description": "pausa entre comandos (0–2 s, por defecto 0.3)"}}},
+        ha_lights_restore,
     )
     reg.register(
         "ha_call_service",

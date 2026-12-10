@@ -19,8 +19,18 @@ No la uses para configurar HA desde cero ni para validar credenciales: eso lo ha
 - `ha_states` — entrada `{entity_id?, domain?}`; salida: estados (uno detallado, o resumen
   agrupado por dominio). **Solo lectura.**
 - `ha_services` — entrada `{domain?}`; salida: dominios y servicios disponibles. **Solo lectura.**
+- `ha_lights` — sin entrada; lista las luces (`switch` que no son enchufes ni bridge) y su
+  estado. **Solo lectura.**
 - `ha_call_service` — entrada `{domain, service, entity_id?, data?}`; ejecuta un servicio.
   **Efecto externo: gated.**
+- `ha_lights_off` — entrada `{keep?}`; apaga todas las luces encendidas salvo `keep` (nunca
+  enchufes) y lista las que apagó. **Efecto externo: gated.**
+- `ha_lights_restore` — entrada `{targets}` (`{entity_id: "on"|"off"}`) o `{entity_ids, state}`;
+  opcionales `attempts` (1–5, defecto 3), `delay_s` (0.5–10, defecto 2), `spacing_s` (0–2,
+  defecto 0.3). Lee primero, manda los comandos espaciados, relee tras cada ronda y reintenta
+  solo las luces que siguen mal (comandos Zigbee perdidos). Rechaza lo que no es luz y no toca
+  las `unavailable`. Reporta restauradas (con nº de intento), ya correctas, fallidas con su
+  estado real, no disponibles y rechazadas. **Efecto externo: gated.**
 
 ## Herramientas
 
@@ -28,10 +38,12 @@ Se registran automáticamente vía `register_skill(reg)` (las descubre `tools/re
 
 ```python
 from skills.home_assistant.tool import register_skill
-register_skill(reg)   # registra ha_states, ha_services, ha_call_service
+register_skill(reg)   # registra ha_states, ha_services, ha_lights, ha_lights_off,
+                      # ha_lights_restore, ha_call_service
 ```
 
-`ha_call_service` está en `GATED_TOOLS` de `loop.py`: cualquier cambio de estado del hogar
+`ha_call_service`, `ha_lights_off` y `ha_lights_restore` están en `GATED_TOOLS` de
+`tools/loop.py`: cualquier cambio de estado del hogar
 exige confirmación humana explícita por turno (Gate de acción, AGENTS.md §4 / R9).
 
 ## Notas de seguridad

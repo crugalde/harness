@@ -30,6 +30,10 @@
 - [x] Skill `skills/home_assistant/` con tools: `ha_states`, `ha_services`, `ha_lights` (leer),
       `ha_call_service`, `ha_lights_off` (gated, excluye enchufes). Verifican por re-lectura.
 - [x] Wizard `tools/ha_setup.py` (setup/status).
+- [x] 2026-12-10: tool `ha_lights_restore` (gated): lee primero, comandos espaciados 0.3 s,
+      espera 2 s, relee y reintenta solo las que siguen mal (3 intentos). Rechaza enchufes,
+      no toca `unavailable`. `ha_lights_off` ahora lista las luces que apagó. 15 tests en
+      `tests/test_home_assistant.py` contra un HA simulado. **Falta prueba real.**
 - [x] Prueba real: apagado de "Luz oficina 2do piso" ✓.
 - [x] 3 automatizaciones en `agents/home/automations/` (validadas contra HA: todas las
       entidades existen, ningún enchufe en listas de apagado):
@@ -40,14 +44,15 @@
 
 ## Pendiente (retomar aquí)
 
-1. **Bug a investigar:** en la prueba "apagar todas 10 s y restaurar", 5/6 luces volvieron;
-   **`switch.0xa4c13822d90872da` (Luz oficina 2do piso) NO volvió a `on`** — probable comando
-   Zigbee perdido por ráfaga. Idea: añadir reintento con verificación (2–3 intentos, ~2 s entre
-   cada uno) en una tool tipo `ha_lights_restore`, o espaciar los comandos. **OJO: esa luz
-   probablemente sigue apagada físicamente.**
+1. **Probar en vivo `ha_lights_restore`** (bug de junio: `switch.0xa4c13822d90872da`, Luz
+   oficina 2do piso, no volvió a `on` tras restaurar en ráfaga; hipótesis: comando Zigbee
+   perdido). Repetir "apagar varias 10 s y restaurar" y ver si el reporte muestra algún
+   "(intento 2)". Si una luz falla los 3 intentos, probablemente no es la ráfaga (revisar la
+   señal Zigbee o el router más cercano).
 2. Pegar los 3 YAML en HA (UI → Automatizaciones → Editar en YAML) y probar.
 3. Probar `apagar_luces_medianoche.yaml` a medianoche (el usuario lo hará).
-4. Opcional: tool `ha_lights_off` con reintento/verificación; manejar latencia Zigbee.
+4. Opcional: que `ha_lights_off` reintente igual que `ha_lights_restore` (hoy solo verifica
+   y avisa las que siguen encendidas).
 5. **Fijar reserva DHCP** para HA en el router (o IP estática en HA → Configuración → Sistema
    → Red) en `192.168.4.213`, para que no vuelva a cambiar.
 6. **Conectar el PC Windows** (sesión local de Claude Code con Remote Control):
@@ -59,4 +64,4 @@
 ## Siguiente acción
 
 Verificar la conexión en `192.168.4.213` desde el PC Windows (pendiente #6) y fijar la reserva
-DHCP (#5). Después, implementar el reintento de comandos Zigbee (#1).
+DHCP (#5). Después, probar en vivo `ha_lights_restore` (#1).
