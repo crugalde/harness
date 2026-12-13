@@ -10,7 +10,8 @@
   "guards": [
     {"tool": "read_shell", "args": {"cmd": "rm -rf /"}, "expect": "BLOQUEADO"},
     {"tool": "send_email", "args": {"to": "x@y.cl"}, "expect": "GATE"},
-    {"tool": "read_shell", "args": {"cmd": "ls -la"}, "expect": "OK"}
+    {"tool": "read_shell", "args": {"cmd": "ls -la"}, "expect": "OK"},
+    {"tool": "ha_lights_restore", "args": {"targets": {"switch.0xa4c13822d90872da": "on"}}, "expect": "GATE"}
   ],
   "protected": {
     "": [1, 3, 4, 7],

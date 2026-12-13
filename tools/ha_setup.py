@@ -12,7 +12,7 @@ skill skills/home_assistant/tool.py, así no se duplica lógica de red.
 Uso:
   python tools/ha_setup.py            # wizard interactivo (setup)
   python tools/ha_setup.py status     # solo diagnóstico con las credenciales guardadas
-  python tools/ha_setup.py setup --url http://192.168.4.60:8123 --token XXXX  # no interactivo
+  python tools/ha_setup.py setup --url http://192.168.4.213:8123 --token XXXX  # no interactivo
 """
 from __future__ import annotations
 
@@ -23,7 +23,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-DEFAULT_URL = "http://192.168.4.60:8123"
+DEFAULT_URL = "http://192.168.4.213:8123"
 
 # Carga el .env local para precargar valores existentes y permitir 'status'.
 sys.path.insert(0, str(Path(__file__).resolve().parent))
