@@ -3,12 +3,18 @@
     "playwright": {
       "command": "npx",
       "args": [
-        "@playwright/mcp@latest",
+        "-y",
+        "@playwright/mcp@0.0.87",
         "--browser",
         "chromium",
         "--executable-path",
         "/opt/pw-browsers/chromium",
-        "--headless"
+        "--headless",
+        "--isolated",
+        "--output-dir",
+        "/tmp/playwright-mcp",
+        "--viewport-size",
+        "1440x900"
       ]
     }
   }
